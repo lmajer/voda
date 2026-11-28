@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { collection, getDocs, addDoc } from "firebase/firestore";
 import { db } from "../firebase";
 import useWaterStatus from "../hooks/useWaterStatus";
+import { isUpcoming, byDate, formatDate } from "../utils/eventDates";
 import "./Events.css";
 
 export default function Events() {
@@ -17,7 +18,8 @@ export default function Events() {
     const fetchEvents = async () => {
       const snapshot = await getDocs(collection(db, "events"));
       const data = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setEvents(data.filter(e => e.active));
+      // jen aktivní a nadcházející akce, od nejbližší
+      setEvents(data.filter(e => e.active && isUpcoming(e)).sort(byDate));
       setLoading(false);
     };
     fetchEvents();
@@ -69,7 +71,7 @@ export default function Events() {
               <h3>{event.title}</h3>
               <span className="event-price">{event.price} Kč</span>
             </div>
-            <p className="event-date">📅 {event.date}{event.time ? ` · ⏰ ${event.time}` : ""}</p>
+            <p className="event-date">📅 {formatDate(event.date)}{event.time ? ` · ⏰ ${event.time}` : ""}</p>
             <p className="event-location">📍 {event.location}</p>
             <p className="event-description" style={{ whiteSpace: "pre-line" }}>{event.description}</p>
             <button className="event-btn" onClick={() => { setSelected(event); setSubmitted(false); }}>

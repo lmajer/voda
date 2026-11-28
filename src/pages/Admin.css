@@ -308,3 +308,36 @@
   background: #a93226;
   border-color: #a93226;
 }
+
+/* --- Akce: rozbalovací řádky s přihlášenými lidmi --- */
+.admin-section .admin-subheading {
+  margin-top: 48px;
+}
+
+.admin-event-row {
+  cursor: pointer;
+}
+
+.admin-event-row.open td {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.admin-event-chevron {
+  width: 28px;
+  color: var(--sand);
+}
+
+.admin-event-regs-row > td {
+  padding: 8px 16px 24px 44px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.admin-event-regs-row .admin-table th {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.admin-event-empty {
+  color: var(--sand);
+  opacity: 0.7;
+  margin: 8px 0 0;
+}

@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import { isPast, isUpcoming, byDate, formatDate } from "../utils/eventDates";
 import {
   closeRegistration,
   openRegistration,
@@ -33,6 +34,7 @@ export default function Admin() {
   });
 
   const [editingEvent, setEditingEvent] = useState(null);
+  const [expandedEvents, setExpandedEvents] = useState({});
 
   const [newPast, setNewPast] = useState({
     year: "", title: "", description: "", youtubeUrl: "", photoUrl: ""
@@ -89,6 +91,10 @@ export default function Admin() {
   const fetchArchives = async () => {
     setArchives(await listArchives());
   };
+
+  // Registrace patří k akci podle eventId (pokud ho má), jinak podle názvu akce.
+  const belongsTo = (reg, ev) =>
+    reg.eventId ? reg.eventId === ev.id : reg.eventTitle === ev.title;
 
   const handleSaveWaterInfo = async (e) => {
     e.preventDefault();
@@ -229,10 +235,16 @@ export default function Admin() {
     setActiveTab("events");
   };
 
-  const handleDeleteEvent = async (id) => {
-    if (confirm("Opravdu smazat tuto akci?")) {
-      await deleteDoc(doc(db, "events", id));
+  const handleDeleteEvent = async (event) => {
+    const regs = registrations.filter(r => belongsTo(r, event));
+    const text = regs.length > 0
+      ? `Opravdu smazat akci "${event.title}" včetně ${regs.length} přihlášek?`
+      : `Opravdu smazat akci "${event.title}"?`;
+    if (confirm(text)) {
+      await Promise.all(regs.map(r => deleteDoc(doc(db, "registrations", r.id))));
+      await deleteDoc(doc(db, "events", event.id));
       fetchEvents();
+      fetchRegistrations();
     }
   };
 
@@ -347,6 +359,109 @@ export default function Admin() {
     setOpenedArchive({ id, ...(await loadArchive(id)) });
   };
 
+  // Akce rozdělené na nadcházející a uplynulé (nic se nemaže, na veřejném webu
+  // se prošlé akce jen skrývají).
+  const upcomingEvents = events.filter(isUpcoming).sort(byDate);
+  const finishedEvents = events.filter(isPast).sort((a, b) => byDate(b, a));
+
+  // Přihlášky k akcím, které už neexistují.
+  const orphanRegs = registrations.filter(
+    r => !events.some(ev => belongsTo(r, ev))
+  );
+
+  const toggleEvent = (id) =>
+    setExpandedEvents(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const renderEventTable = (list, emptyText) => {
+    if (list.length === 0) return <p>{emptyText}</p>;
+
+    return (
+      <table className="admin-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>Název</th>
+            <th>Datum</th>
+            <th>Čas</th>
+            <th>Místo</th>
+            <th>Cena</th>
+            <th>Aktivní</th>
+            <th>Přihlášení</th>
+            <th>Akce</th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map(event => {
+            const regs = registrations.filter(r => belongsTo(r, event));
+            const isOpen = !!expandedEvents[event.id];
+
+            return (
+              <Fragment key={event.id}>
+                <tr
+                  className={`admin-event-row${isOpen ? " open" : ""}`}
+                  onClick={() => toggleEvent(event.id)}
+                >
+                  <td className="admin-event-chevron">{isOpen ? "▾" : "▸"}</td>
+                  <td>{event.title}</td>
+                  <td>{formatDate(event.date)}</td>
+                  <td>{event.time || "—"}</td>
+                  <td>{event.location}</td>
+                  <td>{event.price} Kč</td>
+                  <td>{event.active ? "✅" : "❌"}</td>
+                  <td>{regs.length}</td>
+                  <td>
+                    <button
+                      className="btn-edit"
+                      onClick={e => { e.stopPropagation(); handleEditEvent(event); }}
+                    >
+                      Upravit
+                    </button>
+                    <button
+                      className="btn-delete"
+                      onClick={e => { e.stopPropagation(); handleDeleteEvent(event); }}
+                    >
+                      Smazat
+                    </button>
+                  </td>
+                </tr>
+                {isOpen && (
+                  <tr className="admin-event-regs-row">
+                    <td colSpan={9}>
+                      {regs.length === 0 ? (
+                        <p className="admin-event-empty">Zatím nikdo.</p>
+                      ) : (
+                        <table className="admin-table">
+                          <thead>
+                            <tr>
+                              <th>Jméno</th>
+                              <th>E-mail</th>
+                              <th>Zaplaceno</th>
+                              <th>Datum přihlášení</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {regs.map(reg => (
+                              <tr key={reg.id}>
+                                <td>{reg.name}</td>
+                                <td>{reg.email}</td>
+                                <td>{reg.paid ? "✅" : "❌"}</td>
+                                <td>{reg.createdAt?.toDate?.()?.toLocaleDateString("cs-CZ") ?? "—"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  };
+
   if (!user) {
     return (
       <div className="admin-login">
@@ -374,7 +489,6 @@ export default function Admin() {
 
       <div className="admin-tabs">
         <button className={activeTab === "events" ? "active" : ""} onClick={() => setActiveTab("events")}>Akce</button>
-        <button className={activeTab === "registrations" ? "active" : ""} onClick={() => setActiveTab("registrations")}>Přihlášení na akce</button>
         <button className={activeTab === "addEvent" ? "active" : ""} onClick={() => setActiveTab("addEvent")}>+ Přidat akci</button>
         <button className={activeTab === "past" ? "active" : ""} onClick={() => setActiveTab("past")}>Minulé vody</button>
         <button className={activeTab === "addPast" ? "active" : ""} onClick={() => setActiveTab("addPast")}>+ Přidat minulou vodu</button>
@@ -385,64 +499,39 @@ export default function Admin() {
 
       {activeTab === "events" && (
         <div className="admin-section">
-          <h2>Všechny akce</h2>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Název</th>
-                <th>Datum</th>
-                <th>Čas</th>
-                <th>Místo</th>
-                <th>Cena</th>
-                <th>Aktivní</th>
-                <th>Akce</th>
-              </tr>
-            </thead>
-            <tbody>
-              {events.map(event => (
-                <tr key={event.id}>
-                  <td>{event.title}</td>
-                  <td>{event.date}</td>
-                  <td>{event.time || "—"}</td>
-                  <td>{event.location}</td>
-                  <td>{event.price} Kč</td>
-                  <td>{event.active ? "✅" : "❌"}</td>
-                  <td>
-                    <button className="btn-edit" onClick={() => handleEditEvent(event)}>Upravit</button>
-                    <button className="btn-delete" onClick={() => handleDeleteEvent(event.id)}>Smazat</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+          <h2>Akce</h2>
+          {renderEventTable(upcomingEvents, "Žádné nadcházející akce.")}
 
-      {activeTab === "registrations" && (
-        <div className="admin-section">
-          <h2>Přihlášení na akce</h2>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Jméno</th>
-                <th>E-mail</th>
-                <th>Akce</th>
-                <th>Zaplaceno</th>
-                <th>Datum přihlášení</th>
-              </tr>
-            </thead>
-            <tbody>
-              {registrations.map(reg => (
-                <tr key={reg.id}>
-                  <td>{reg.name}</td>
-                  <td>{reg.email}</td>
-                  <td>{reg.eventTitle}</td>
-                  <td>{reg.paid ? "✅" : "❌"}</td>
-                  <td>{reg.createdAt?.toDate?.()?.toLocaleDateString("cs-CZ") ?? "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <h2 className="admin-subheading">Uplynulé akce</h2>
+          {renderEventTable(finishedEvents, "Žádné uplynulé akce.")}
+
+          {orphanRegs.length > 0 && (
+            <>
+              <h2 className="admin-subheading">Přihlášky ke smazaným akcím</h2>
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Jméno</th>
+                    <th>E-mail</th>
+                    <th>Akce</th>
+                    <th>Zaplaceno</th>
+                    <th>Datum přihlášení</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {orphanRegs.map(reg => (
+                    <tr key={reg.id}>
+                      <td>{reg.name}</td>
+                      <td>{reg.email}</td>
+                      <td>{reg.eventTitle}</td>
+                      <td>{reg.paid ? "✅" : "❌"}</td>
+                      <td>{reg.createdAt?.toDate?.()?.toLocaleDateString("cs-CZ") ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
       )}
 
