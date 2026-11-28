@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, query, where } from "firebase/firestore";
 import { db } from "../firebase";
+import { Link } from "react-router-dom";
+import useWaterStatus from "../hooks/useWaterStatus";
 import "./Tents.css";
 
+// Cesta na stránku "Info k vodě" – uprav podle své routy (stejná jako ve WaterSignup.jsx).
+const INFO_PATH = "/voda-detail";
+
 export default function Tents() {
+  const { loading: statusLoading, isOpen, year } = useWaterStatus();
+
   const [verifiedEmail, setVerifiedEmail] = useState(
     sessionStorage.getItem("tentsVerifiedEmail") || null
   );
@@ -26,9 +33,23 @@ export default function Tents() {
     setLoading(false);
   };
 
+  // Uložený e-mail se při každém načtení znovu ověří proti aktuálním přihláškám,
+  // takže e-mail z minulého ročníku (nebo smazaná přihláška) už stany neotevře.
   useEffect(() => {
-    if (verifiedEmail) fetchTents();
-  }, [verifiedEmail]);
+    if (!verifiedEmail || !isOpen) return;
+
+    (async () => {
+      const snap = await getDocs(
+        query(collection(db, "waterSignups"), where("email", "==", verifiedEmail))
+      );
+      if (snap.empty) {
+        sessionStorage.removeItem("tentsVerifiedEmail");
+        setVerifiedEmail(null);
+        return;
+      }
+      fetchTents();
+    })();
+  }, [verifiedEmail, isOpen]);
 
   const handleVerify = async (e) => {
     e.preventDefault();
@@ -40,7 +61,7 @@ export default function Tents() {
     const snapshot = await getDocs(q);
 
     if (snapshot.empty) {
-      setCheckError("Tento e-mail není přihlášený na Vodu 2026. Zkontroluj, jestli jsi se přihlásil/a.");
+      setCheckError(`Tento e-mail není přihlášený na Vodu ${year}. Zkontroluj, jestli jsi se přihlásil/a.`);
       setChecking(false);
       return;
     }
@@ -106,12 +127,26 @@ export default function Tents() {
     }
   };
 
+  if (statusLoading) return <div className="tents-loading">Načítám… ⛺</div>;
+
+  if (!isOpen) {
+    return (
+      <div className="tents-verify">
+        <div className="tents-verify-box">
+          <h1>⛺ Stany</h1>
+          <p>Přihlašování na Vodu momentálně není otevřené, stany jsou nedostupné.</p>
+          <Link to={INFO_PATH} className="tents-info-btn">Info k vodě</Link>
+        </div>
+      </div>
+    );
+  }
+
   if (!verifiedEmail) {
     return (
       <div className="tents-verify">
         <div className="tents-verify-box">
           <h1>⛺ Stany</h1>
-          <p>Zadej e-mail, kterým ses přihlásil/a na Vodu 2026.</p>
+          <p>Zadej e-mail, kterým ses přihlásil/a na Vodu {year}.</p>
           <form onSubmit={handleVerify}>
             <input
               type="email"

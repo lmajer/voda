@@ -2,6 +2,15 @@ import { useState, useEffect } from "react";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
+import {
+  closeRegistration,
+  openRegistration,
+  archiveSeason,
+  startNextSeason,
+  listArchives,
+  loadArchive,
+  downloadArchive,
+} from "../services/waterSeason";
 import "./Admin.css";
 
 export default function Admin() {
@@ -36,6 +45,17 @@ export default function Admin() {
 
   const [uploadingLogo, setUploadingLogo] = useState(false);
 
+  // --- ročníky Vody: stav, archiv, nový ročník ---
+  const [archives, setArchives] = useState([]);
+  const [openedArchive, setOpenedArchive] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [nextInfo, setNextInfo] = useState({
+    title: "", dateFrom: "", dateTo: "", location: "", description: "", price: "", logoUrl: ""
+  });
+
+  const waterStatus = waterInfo.status ?? "open"; // open | closed | archived
+  const waterYear = (waterInfo.dateFrom || "").slice(0, 4);
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => setUser(u));
     return () => unsub();
@@ -62,16 +82,21 @@ export default function Admin() {
   };
 
   const fetchWaterInfo = async () => {
-  const snapshot = await getDoc(doc(db, "waterEventInfo", "current"));
-  if (snapshot.exists()) setWaterInfo(snapshot.data());
-};
+    const snapshot = await getDoc(doc(db, "waterEventInfo", "current"));
+    if (snapshot.exists()) setWaterInfo(snapshot.data());
+  };
+
+  const fetchArchives = async () => {
+    setArchives(await listArchives());
+  };
 
   const handleSaveWaterInfo = async (e) => {
     e.preventDefault();
-    await setDoc(doc(db, "waterEventInfo", "current"), {
-      ...waterInfo,
-      price: Number(waterInfo.price),
-    });
+    await setDoc(
+      doc(db, "waterEventInfo", "current"),
+      { ...waterInfo, price: Number(waterInfo.price) },
+      { merge: true } // nikdy nesmaže status / archiveId
+    );
     alert("Uloženo!");
   };
 
@@ -81,6 +106,7 @@ export default function Admin() {
       fetchWaterSignups();
     }
   };
+
   const handleLogoUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -105,7 +131,7 @@ export default function Admin() {
     }
   };
 
-    const handleEditEvent = (event) => {
+  const handleEditEvent = (event) => {
     setNewEvent({
       title: event.title,
       date: event.date,
@@ -161,6 +187,7 @@ export default function Admin() {
       setUploadingPastPhoto(false);
     }
   };
+
   useEffect(() => {
     if (user) {
       fetchEvents();
@@ -168,6 +195,7 @@ export default function Admin() {
       fetchPastEvents();
       fetchWaterSignups();
       fetchWaterInfo();
+      fetchArchives();
     }
   }, [user]);
 
@@ -258,6 +286,67 @@ export default function Admin() {
     await updateDoc(doc(db, "waterSignups", id), { paid: !currentStatus });
   };
 
+  // --- ročníky Vody ---
+  const runSeasonAction = async (fn, confirmText) => {
+    if (!confirm(confirmText)) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      console.error(err);
+      alert(err.message || "Něco se nepovedlo.");
+    } finally {
+      setBusy(false);
+      await Promise.all([fetchWaterInfo(), fetchWaterSignups(), fetchArchives()]);
+    }
+  };
+
+  const handleCloseRegistration = () =>
+    runSeasonAction(
+      closeRegistration,
+      "Ukončit přihlašování na Vodu? Přihlašovací formulář i stany se zavřou."
+    );
+
+  const handleOpenRegistration = () =>
+    runSeasonAction(
+      openRegistration,
+      "Otevřít přihlašování na Vodu? Lidé se budou moct přihlašovat a vytvářet stany."
+    );
+
+  const handleArchiveSeason = () =>
+    runSeasonAction(
+      archiveSeason,
+      "Archivovat ročník? Přihlášky a stany se zkopírují do archivu (veřejně nebude nic vidět)."
+    );
+
+  const prepareNextSeason = () => {
+    setNextInfo({
+      title: "",
+      dateFrom: "",
+      dateTo: "",
+      location: waterInfo.location || "",
+      description: waterInfo.description || "",
+      price: waterInfo.price || "",
+      logoUrl: waterInfo.logoUrl || "",
+    });
+    setActiveTab("nextSeason");
+  };
+
+  const handleStartNextSeason = (e) => {
+    e.preventDefault();
+    runSeasonAction(
+      async () => {
+        await startNextSeason({ ...nextInfo, price: Number(nextInfo.price) });
+        setActiveTab("water");
+      },
+      "Spustit nový ročník? Živé přihlášky a stany se smažou (zůstanou v archivu). Nový ročník se zobrazí veřejně, ale přihlašování zůstane uzavřené, dokud ho neotevřeš."
+    );
+  };
+
+  const handleOpenArchive = async (id) => {
+    setOpenedArchive({ id, ...(await loadArchive(id)) });
+  };
+
   if (!user) {
     return (
       <div className="admin-login">
@@ -289,8 +378,9 @@ export default function Admin() {
         <button className={activeTab === "addEvent" ? "active" : ""} onClick={() => setActiveTab("addEvent")}>+ Přidat akci</button>
         <button className={activeTab === "past" ? "active" : ""} onClick={() => setActiveTab("past")}>Minulé vody</button>
         <button className={activeTab === "addPast" ? "active" : ""} onClick={() => setActiveTab("addPast")}>+ Přidat minulou vodu</button>
-        <button className={activeTab === "water" ? "active" : ""} onClick={() => setActiveTab("water")}>Přihlášení na Vodu 2026</button>
+        <button className={activeTab === "water" ? "active" : ""} onClick={() => setActiveTab("water")}>Přihlášení na Vodu {waterYear}</button>
         <button className={activeTab === "waterInfo" ? "active" : ""} onClick={() => setActiveTab("waterInfo")}>Info o Vodě</button>
+        <button className={activeTab === "archive" ? "active" : ""} onClick={() => setActiveTab("archive")}>Archiv</button>
       </div>
 
       {activeTab === "events" && (
@@ -471,7 +561,43 @@ export default function Admin() {
 
       {activeTab === "water" && (
         <div className="admin-section">
-          <h2>Přihlášení na Vodu 2026 ({waterSignups.length})</h2>
+          <h2>Přihlášení na Vodu {waterYear} ({waterSignups.length})</h2>
+
+          <div className="admin-season-box">
+            <span className="admin-season-status">
+              {{
+                open: "🟢 Přihlašování otevřeno",
+                closed: "🟡 Přihlašování uzavřeno",
+                archived: "📦 Ročník archivován",
+              }[waterStatus]}
+            </span>
+            {waterStatus === "open" && (
+              <button className="btn-delete" disabled={busy} onClick={handleCloseRegistration}>
+                Ukončit přihlašování
+              </button>
+            )}
+            {waterStatus === "closed" && (
+              <>
+                <button className="btn-primary" disabled={busy} onClick={handleOpenRegistration}>
+                  Otevřít přihlašování
+                </button>
+                <button
+                  className="btn-edit"
+                  disabled={busy || waterSignups.length === 0}
+                  title={waterSignups.length === 0 ? "Není co archivovat" : ""}
+                  onClick={handleArchiveSeason}
+                >
+                  Archivovat ročník
+                </button>
+              </>
+            )}
+            {waterStatus === "archived" && (
+              <button className="btn-primary" disabled={busy} onClick={prepareNextSeason}>
+                🚀 Spustit další ročník
+              </button>
+            )}
+          </div>
+
           <table className="admin-table">
             <thead>
               <tr>
@@ -607,29 +733,156 @@ export default function Admin() {
               </label>
             </div>
             <label className="admin-form-label">
-                Místo
-            <input placeholder="Místo" value={waterInfo.location}
-              onChange={e => setWaterInfo({ ...waterInfo, location: e.target.value })} required />
+              Místo
+              <input placeholder="Místo" value={waterInfo.location}
+                onChange={e => setWaterInfo({ ...waterInfo, location: e.target.value })} required />
+            </label>
+            <label className="admin-form-label">
+              Popis
+              <textarea placeholder="Popis" value={waterInfo.description}
+                onChange={e => setWaterInfo({ ...waterInfo, description: e.target.value })} required />
+            </label>
+            <label className="admin-form-label">
+              Cena (Kč)
+              <input type="number" placeholder="Cena (Kč)" value={waterInfo.price}
+                onChange={e => setWaterInfo({ ...waterInfo, price: e.target.value })} required />
+            </label>
+            <label className="admin-form-label">
+              Logo
+              <input type="file" accept="image/*" onChange={handleLogoUpload} />
+            </label>
+            {uploadingLogo && <p>Nahrávám logo...</p>}
+            {waterInfo.logoUrl && (
+              <img src={waterInfo.logoUrl} alt="Náhled loga" className="admin-logo-preview" />
+            )}
+            <button type="submit">Uložit 🛶</button>
+          </form>
+        </div>
+      )}
+
+      {activeTab === "archive" && (
+        <div className="admin-section">
+          <h2>Archiv ročníků</h2>
+          {archives.length === 0 ? (
+            <p>Zatím nic archivováno.</p>
+          ) : (
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Rok</th>
+                  <th>Název</th>
+                  <th>Přihlášky</th>
+                  <th>Stany</th>
+                  <th>Archivováno</th>
+                  <th>Akce</th>
+                </tr>
+              </thead>
+              <tbody>
+                {archives.map(a => (
+                  <tr key={a.id}>
+                    <td>{a.id}</td>
+                    <td>{a.title}</td>
+                    <td>{a.signupCount ?? "—"}</td>
+                    <td>{a.tentCount ?? "—"}</td>
+                    <td>{a.archivedAt?.toDate?.()?.toLocaleDateString("cs-CZ") ?? "—"}</td>
+                    <td>
+                      <button className="btn-edit" onClick={() => handleOpenArchive(a.id)}>Zobrazit</button>
+                      <button className="btn-edit" onClick={() => downloadArchive(a.id, "csv")}>CSV</button>
+                      <button className="btn-edit" onClick={() => downloadArchive(a.id, "json")}>JSON</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {openedArchive && (
+            <div className="admin-transport-summary">
+              <h3>Ročník {openedArchive.id} ({openedArchive.signups.length} přihlášek)</h3>
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Hodnost</th>
+                    <th>Jméno na tričku</th>
+                    <th>E-mail</th>
+                    <th>Velikost</th>
+                    <th>Doprava</th>
+                    <th>Zaplaceno</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {openedArchive.signups.map(s => (
+                    <tr key={s.id}>
+                      <td>{s.rank || "—"}</td>
+                      <td>{s.shirtName}</td>
+                      <td>{s.email}</td>
+                      <td>{s.shirtSize}</td>
+                      <td>{s.transport}</td>
+                      <td>{s.paid ? "✅" : "❌"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <h3>Stany</h3>
+              {openedArchive.tents.length === 0 ? (
+                <p>Žádné stany.</p>
+              ) : (
+                <ul>
+                  {openedArchive.tents.map(t => (
+                    <li key={t.id}>
+                      {t.name} ({(t.people || []).length}/{t.capacity}):{" "}
+                      {(t.people || []).map(p => p.name).join(", ") || "nikdo"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <button className="btn-edit" onClick={() => setOpenedArchive(null)}>Zavřít náhled</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === "nextSeason" && (
+        <div className="admin-section">
+          <h2>Spustit další ročník</h2>
+          <form className="admin-form" onSubmit={handleStartNextSeason}>
+            <input placeholder="Název (např. #Něco – Voda 2027)" value={nextInfo.title}
+              onChange={e => setNextInfo({ ...nextInfo, title: e.target.value })} required />
+            <div className="admin-date-range">
+              <label className="admin-form-label">
+                Od
+                <input type="date" value={nextInfo.dateFrom}
+                  onChange={e => setNextInfo({ ...nextInfo, dateFrom: e.target.value })} required />
               </label>
               <label className="admin-form-label">
-                Popis
-            <textarea placeholder="Popis" value={waterInfo.description}
-              onChange={e => setWaterInfo({ ...waterInfo, description: e.target.value })} required />
+                Do
+                <input type="date" value={nextInfo.dateTo}
+                  onChange={e => setNextInfo({ ...nextInfo, dateTo: e.target.value })} required />
               </label>
+            </div>
             <label className="admin-form-label">
-                Cena (Kč)
-            <input type="number" placeholder="Cena (Kč)" value={waterInfo.price}
-              onChange={e => setWaterInfo({ ...waterInfo, price: e.target.value })} required />
-              </label>
+              Místo
+              <input placeholder="Místo" value={nextInfo.location}
+                onChange={e => setNextInfo({ ...nextInfo, location: e.target.value })} required />
+            </label>
             <label className="admin-form-label">
-                Logo
-                <input type="file" accept="image/*" onChange={handleLogoUpload} />
-              </label>
-              {uploadingLogo && <p>Nahrávám logo...</p>}
-              {waterInfo.logoUrl && (
-                <img src={waterInfo.logoUrl} alt="Náhled loga" className="admin-logo-preview" />
-              )}
-            <button type="submit">Uložit 🛶</button>
+              Popis
+              <textarea placeholder="Popis" value={nextInfo.description}
+                onChange={e => setNextInfo({ ...nextInfo, description: e.target.value })} required />
+            </label>
+            <label className="admin-form-label">
+              Cena (Kč)
+              <input type="number" placeholder="Cena (Kč)" value={nextInfo.price}
+                onChange={e => setNextInfo({ ...nextInfo, price: e.target.value })} required />
+            </label>
+            <div className="admin-form-buttons">
+              <button type="submit" disabled={busy}>🚀 Spustit ročník</button>
+              <button type="button" className="btn-cancel" onClick={() => setActiveTab("water")}>
+                Zrušit
+              </button>
+            </div>
           </form>
         </div>
       )}

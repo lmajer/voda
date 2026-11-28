@@ -195,6 +195,15 @@
   background: #a93226;
 }
 
+.admin-form-buttons {
+  display: flex;
+  gap: 12px;
+}
+
+.admin-form-buttons button {
+  flex: 1;
+}
+
 .btn-edit {
   background: none;
   border: 1px solid var(--sand);
@@ -253,4 +262,49 @@
   color: var(--sand);
   margin-bottom: 16px;
   font-size: 1.2rem;
+}
+
+/* --- Stavový panel ročníku Vody --- */
+.admin-season-box {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 12px 0 28px;
+  padding: 14px 18px;
+  background: var(--navy);
+  border-radius: 12px;
+}
+
+.admin-season-status {
+  color: var(--sand);
+  font-weight: 600;
+  margin-right: auto;
+}
+
+.admin-season-box button {
+  padding: 8px 20px;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-right: 0;
+}
+
+.admin-season-box button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* hlavní (vyplněná červená) akce */
+.btn-primary {
+  background: var(--red);
+  border: 1px solid var(--red);
+  color: var(--white);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #a93226;
+  border-color: #a93226;
 }

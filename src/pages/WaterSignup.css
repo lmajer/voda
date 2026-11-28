@@ -111,3 +111,35 @@
   font-size: 1.1rem;
   opacity: 0.8;
 }
+
+.water-signup-btn {
+  margin-top: 16px;
+  padding: 16px 24px;
+  background: var(--red);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.water-signup-btn:hover {
+  background: #a93226;
+}
+.water-info-btn {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 12px 28px;
+  background: var(--red);
+  color: var(--white);
+  border-radius: 8px;
+  font-weight: bold;
+  text-decoration: none;
+  transition: background 0.2s;
+}
+
+.water-info-btn:hover {
+  background: #a93226;
+}

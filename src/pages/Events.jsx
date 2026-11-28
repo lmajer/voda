@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, getDocs, addDoc } from "firebase/firestore";
 import { db } from "../firebase";
+import useWaterStatus from "../hooks/useWaterStatus";
 import "./Events.css";
 
 export default function Events() {
@@ -10,6 +11,7 @@ export default function Events() {
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({ name: "", email: "" });
   const [submitted, setSubmitted] = useState(false);
+  const {isOpen, info, year } = useWaterStatus();
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -52,7 +54,7 @@ export default function Events() {
 
       <div className="event-card water-card" onClick={() => navigate("/voda-detail")}>
         <div className="event-card-header">
-          <h3>🛶 Voda 2026 · #Dekadence</h3>
+          <h3>🛶 Voda  · #Dekadence</h3>
         </div>
         <p className="event-description">Hlavní akce roku! Klikni pro detail a přihlášení.</p>
       </div>

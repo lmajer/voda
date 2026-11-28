@@ -2,9 +2,16 @@ import { useState } from "react";
 import { collection, addDoc, query, where, getDocs } from "firebase/firestore";
 import { db } from "../firebase";
 import emailjs from "@emailjs/browser";
+import { Link } from "react-router-dom";
+import useWaterStatus from "../hooks/useWaterStatus";
 import "./WaterSignup.css";
 
+// Cesta na stránku "Info k vodě" – uprav podle své routy (viz App.jsx / navigace).
+const INFO_PATH = "/voda-detail";
+
 export default function WaterSignup() {
+  const { loading, isOpen, info, year } = useWaterStatus();
+
   const [form, setForm] = useState({
     email: "",
     shirtName: "",
@@ -61,16 +68,35 @@ export default function WaterSignup() {
 
     } catch (err) {
       console.error(err);
-      setError("Něco se nepovedlo, zkus to znovu.");
+      if (err.code === "permission-denied") {
+        setError("Přihlašování mezitím bylo uzavřeno.");
+      } else {
+        setError("Něco se nepovedlo, zkus to znovu.");
+      }
     }
   };
 
+  // Úspěšná hláška má přednost, i kdyby admin mezitím přihlašování uzavřel.
   if (submitted) {
     return (
       <div className="water-signup">
         <div className="water-success">
           <h1>🛶 Jsi přihlášen/a!</h1>
-          <p>Těšíme se na tebe na Vodě 2026. <br />Do e-mailu jsme ti zaslali informace o placení. <br />Podívej se i do spamu. Pokud to skutečně skončilo ve spamu, tak to označ, že to není spam a příště by to mělo příjít normálně.</p>
+          <p>Těšíme se na tebe na Vodě {year}. <br />Do e-mailu jsme ti zaslali informace o placení. <br />Podívej se i do spamu. Pokud to skutečně skončilo ve spamu, tak to označ, že to není spam a příště by to mělo příjít normálně.</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) return null;
+
+  if (!isOpen) {
+    return (
+      <div className="water-signup">
+        <div className="water-success">
+          <h1>{info.title || `Voda ${year}`}</h1>
+          <p>Přihlašování na Vodu {year} momentálně není otevřené.</p>
+          <Link to={INFO_PATH} className="water-info-btn">Info k vodě</Link>
         </div>
       </div>
     );
@@ -78,8 +104,8 @@ export default function WaterSignup() {
 
   return (
     <div className="water-signup">
-      <h1>Přihlášení na Vodu 2026</h1>
-      <p className="water-subtitle">#Dekadence · 10. ročník</p>
+      <h1>Přihlášení na Vodu {year}</h1>
+      <p className="water-subtitle">{info.title}</p>
 
       <form className="water-form" onSubmit={handleSubmit}>
         <label>
@@ -164,7 +190,7 @@ export default function WaterSignup() {
             Jedu jen na část
           </label>
         </div>
-        
+
 
         {form.duration === "část" && (
           <div className="water-duration-range">
