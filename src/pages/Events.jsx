@@ -12,7 +12,7 @@ export default function Events() {
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState({ name: "", email: "" });
   const [submitted, setSubmitted] = useState(false);
-  const {isOpen, info, year } = useWaterStatus();
+  const { names } = useWaterStatus();
 
   useEffect(() => {
     const fetchEvents = async () => {
@@ -56,7 +56,7 @@ export default function Events() {
 
       <div className="event-card water-card" onClick={() => navigate("/voda-detail")}>
         <div className="event-card-header">
-          <h3>🛶 Voda  · #Dekadence</h3>
+          <h3>🛶 {names.name ? ` · ${names.name}` : ""}{names.hashtag ? ` · ${names.hashtag}` : ""}</h3>
         </div>
         <p className="event-description">Hlavní akce roku! Klikni pro detail a přihlášení.</p>
       </div>

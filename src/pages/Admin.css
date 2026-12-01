@@ -341,3 +341,51 @@
   opacity: 0.7;
   margin: 8px 0 0;
 }
+
+/* --- Stav pokladny v adminu --- */
+.admin-cash {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 24px;
+  background: var(--navy);
+  border-left: 4px solid var(--red);
+  border-radius: 12px;
+}
+
+.admin-cash-label {
+  color: var(--sand);
+  font-weight: 600;
+}
+
+.admin-cash-value {
+  color: var(--white);
+  font-size: 1.4rem;
+  font-weight: bold;
+}
+
+/* --- kdo je přihlášen --- */
+.admin-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.admin-user {
+  color: var(--sand);
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+/* --- obrazovky bez přístupu / ověřování --- */
+.admin-login-note {
+  color: var(--sand);
+  text-align: center;
+}
+
+.admin-login-box .admin-logout-wide {
+  width: 100%;
+  margin-top: 16px;
+}

@@ -1,4 +1,5 @@
 import { db } from "../firebase";
+import { getWaterNames } from "../utils/waterNames";
 import {
   collection, doc, getDoc, getDocs, setDoc, updateDoc, writeBatch, serverTimestamp,
 } from "firebase/firestore";
@@ -53,7 +54,7 @@ export async function archiveSeason() {
     throw new Error(`Archiv ${archiveId} už existuje.`);
   }
 
-  await setDoc(archiveRef, { info, title: info.title || "", archivedAt: serverTimestamp() });
+  await setDoc(archiveRef, { info, title: getWaterNames(info).fullTitle, archivedAt: serverTimestamp() });
   await copyLiveToArchive(archiveId);
   await updateDoc(INFO(), { status: "archived", archiveId, archivedAt: serverTimestamp() });
   return archiveId;

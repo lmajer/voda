@@ -1,0 +1,329 @@
+.comodore-loading {
+  text-align: center;
+  padding: 64px;
+  font-size: 1.2rem;
+  color: var(--sand);
+}
+
+/* --- přihlášení --- */
+.comodore-login {
+  min-height: calc(100vh - 75px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.comodore-login-box {
+  background: var(--navy);
+  border: 2px solid var(--red);
+  border-radius: 16px;
+  padding: 48px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.comodore-login-box h1 {
+  text-align: center;
+  margin-bottom: 24px;
+  color: var(--sand);
+}
+
+.comodore-login-box form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.comodore-login-box input {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--dark);
+  color: var(--white);
+  font-size: 1rem;
+}
+
+.comodore-login-box button {
+  padding: 14px;
+  background: var(--red);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.comodore-logout-wide {
+  width: 100%;
+  margin-top: 16px;
+}
+
+.comodore-error {
+  color: #e74c3c;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+/* --- hlavní stránka --- */
+.comodore {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 24px;
+}
+
+.comodore-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.comodore-header h1 {
+  color: var(--sand);
+  font-size: 2rem;
+}
+
+.comodore-logout {
+  background: none;
+  border: 2px solid var(--red);
+  color: var(--red);
+  padding: 8px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: all 0.2s;
+}
+
+.comodore-logout:hover {
+  background: var(--red);
+  color: var(--white);
+}
+
+.comodore-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  padding: 32px 24px;
+  margin-bottom: 40px;
+  background: linear-gradient(135deg, var(--navy), #24375f);
+  border: 2px solid var(--red);
+  border-radius: 16px;
+}
+
+.comodore-balance-label {
+  color: var(--sand);
+  opacity: 0.85;
+  font-size: 1rem;
+}
+
+.comodore-balance-value {
+  color: var(--white);
+  font-size: 3rem;
+  font-weight: bold;
+}
+
+.comodore-balance-value.negative {
+  color: #e74c3c;
+}
+
+.comodore-section {
+  margin-bottom: 40px;
+}
+
+.comodore-section h2 {
+  color: var(--sand);
+  margin-bottom: 20px;
+  font-size: 1.4rem;
+}
+
+.comodore-section p {
+  color: var(--sand);
+}
+
+/* --- formulář --- */
+.comodore-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 500px;
+}
+
+.comodore-label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--sand);
+  font-weight: 500;
+}
+
+.comodore-form input,
+.comodore-form textarea {
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--dark);
+  color: var(--white);
+  font-size: 1rem;
+  font-family: inherit;
+}
+
+.comodore-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+.comodore-form button {
+  padding: 14px;
+  background: var(--red);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.comodore-form button:hover:not(:disabled) {
+  background: #a93226;
+}
+
+.comodore-form button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.comodore-form .comodore-error {
+  text-align: left;
+}
+
+/* --- historie --- */
+.comodore-table-wrap {
+  overflow-x: auto;
+}
+
+.comodore-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.comodore-table th {
+  background: var(--navy);
+  color: var(--sand);
+  padding: 12px 16px;
+  text-align: left;
+}
+
+.comodore-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: var(--sand);
+}
+
+.comodore-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.comodore-table .minus {
+  color: #e74c3c;
+  font-weight: bold;
+}
+
+.comodore-table .plus {
+  color: #2ecc71;
+  font-weight: bold;
+}
+
+@media (max-width: 600px) {
+  .comodore-balance-value {
+    font-size: 2.2rem;
+  }
+}
+
+/* --- platby přihlášek --- */
+.comodore-summary {
+  color: var(--sand);
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+.comodore-left {
+  text-align: left;
+  margin-bottom: 12px;
+}
+
+.comodore-pay {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 260px;
+}
+
+.comodore-pay select,
+.comodore-pay input {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--dark);
+  color: var(--white);
+  font-size: 0.9rem;
+}
+
+.comodore-pay input {
+  width: 90px;
+}
+
+.comodore-pay-save {
+  background: var(--red);
+  border: 1px solid var(--red);
+  color: var(--white);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.comodore-pay-save:hover:not(:disabled) {
+  background: #a93226;
+}
+
+.comodore-pay-cancel {
+  background: none;
+  border: 1px solid var(--sand);
+  color: var(--sand);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.comodore-pay button:disabled,
+.comodore-pay select:disabled,
+.comodore-pay input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* --- kdo je přihlášen --- */
+.comodore-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.comodore-user {
+  color: var(--sand);
+  opacity: 0.8;
+  font-size: 0.9rem;
+}
+
+/* užší tabulka přihlášek, ať se vejde i s ovládáním platby */
+.comodore-signups th,
+.comodore-signups td {
+  padding: 10px;
+}

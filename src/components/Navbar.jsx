@@ -1,26 +1,17 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { doc, getDoc } from "firebase/firestore";
-import { db } from "../firebase";
+import useWaterBranding from "../hooks/useWaterBranding";
 import defaultLogo from "../assets/logo.jpg";
 import "./Navbar.css";
 
 export default function Navbar() {
-  const [title, setTitle] = useState("#Dekadence – Voda 2026");
-  const [logoUrl, setLogoUrl] = useState(defaultLogo);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  useEffect(() => {
-    const fetchInfo = async () => {
-      const snapshot = await getDoc(doc(db, "waterEventInfo", "current"));
-      if (snapshot.exists()) {
-        const data = snapshot.data();
-        if (data.title) setTitle(data.title);
-        if (data.logoUrl) setLogoUrl(data.logoUrl);
-      }
-    };
-    fetchInfo();
-  }, []);
+  // Načítá info o Vodě živě a zároveň nastavuje titulek a ikonu záložky prohlížeče.
+  const { loading, info, names } = useWaterBranding();
+
+  const logoUrl = info.logoUrl || defaultLogo;
+  const title = loading ? "" : names.fullTitle || "Voda";
 
   const closeMenu = () => setMenuOpen(false);
 

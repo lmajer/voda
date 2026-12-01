@@ -3,6 +3,9 @@ import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebas
 import { collection, getDocs, addDoc, deleteDoc, doc, updateDoc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "../firebase";
 import { isPast, isUpcoming, byDate, formatDate } from "../utils/eventDates";
+import useTreasury from "../hooks/useTreasury";
+import { formatCzk, paymentLabel } from "../utils/money";
+import { normalizeHashtag, withNames } from "../utils/waterNames";
 import {
   closeRegistration,
   openRegistration,
@@ -19,6 +22,8 @@ export default function Admin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  // checking | granted | denied | error  (zjišťuje se podle pravidel databáze)
+  const [access, setAccess] = useState("checking");
 
   const [events, setEvents] = useState([]);
   const [registrations, setRegistrations] = useState([]);
@@ -42,7 +47,7 @@ export default function Admin() {
   const [uploadingPastPhoto, setUploadingPastPhoto] = useState(false);
 
   const [waterInfo, setWaterInfo] = useState({
-    title: "", dateFrom: "", dateTo: "", location: "", description: "", price: "", logoUrl: ""
+    hashtag: "", edition: "", title: "", dateFrom: "", dateTo: "", location: "", description: "", price: "", logoUrl: ""
   });
 
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -52,16 +57,41 @@ export default function Admin() {
   const [openedArchive, setOpenedArchive] = useState(null);
   const [busy, setBusy] = useState(false);
   const [nextInfo, setNextInfo] = useState({
-    title: "", dateFrom: "", dateTo: "", location: "", description: "", price: "", logoUrl: ""
+    hashtag: "", edition: "", title: "", dateFrom: "", dateTo: "", location: "", description: "", price: "", logoUrl: ""
   });
 
   const waterStatus = waterInfo.status ?? "open"; // open | closed | archived
   const waterYear = (waterInfo.dateFrom || "").slice(0, 4);
+  const allowedUser = access === "granted" ? user : null;
+  const { balance: cashBalance, loading: cashLoading, forbidden: cashForbidden } = useTreasury(allowedUser);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) => setUser(u));
     return () => unsub();
   }, []);
+
+  // Admin smí číst dokument adminAccess/check, ostatní účty (i pokladník) ne.
+  // Rozhoduje tedy databáze, ne seznam e-mailů v kódu.
+  useEffect(() => {
+    if (!user) {
+      setAccess("checking");
+      return undefined;
+    }
+    let cancelled = false;
+    setAccess("checking");
+    getDoc(doc(db, "adminAccess", "check"))
+      .then(() => {
+        if (!cancelled) setAccess("granted");
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("Ověření oprávnění selhalo:", err);
+        setAccess(err.code === "permission-denied" ? "denied" : "error");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const fetchEvents = async () => {
     const snapshot = await getDocs(collection(db, "events"));
@@ -85,7 +115,7 @@ export default function Admin() {
 
   const fetchWaterInfo = async () => {
     const snapshot = await getDoc(doc(db, "waterEventInfo", "current"));
-    if (snapshot.exists()) setWaterInfo(snapshot.data());
+    if (snapshot.exists()) setWaterInfo(withNames(snapshot.data()));
   };
 
   const fetchArchives = async () => {
@@ -98,9 +128,20 @@ export default function Admin() {
 
   const handleSaveWaterInfo = async (e) => {
     e.preventDefault();
+    const edition = Number(waterInfo.edition);
+    if (!Number.isInteger(edition) || edition < 1) {
+      alert("Ročník musí být celé číslo od 1.");
+      return;
+    }
     await setDoc(
       doc(db, "waterEventInfo", "current"),
-      { ...waterInfo, price: Number(waterInfo.price) },
+      {
+        ...waterInfo,
+        hashtag: normalizeHashtag(waterInfo.hashtag),
+        title: waterInfo.title.trim(),
+        edition,
+        price: Number(waterInfo.price),
+      },
       { merge: true } // nikdy nesmaže status / archiveId
     );
     alert("Uloženo!");
@@ -113,7 +154,7 @@ export default function Admin() {
     }
   };
 
-  const handleLogoUpload = async (e) => {
+  const handleLogoUpload = async (e, setInfo = setWaterInfo) => {
     const file = e.target.files[0];
     if (!file) return;
 
@@ -128,7 +169,12 @@ export default function Admin() {
         { method: "POST", body: formData }
       );
       const data = await res.json();
-      setWaterInfo(prev => ({ ...prev, logoUrl: data.secure_url }));
+      if (!res.ok || !data.secure_url) {
+        console.error("Cloudinary error:", data);
+        alert("Nahrání loga se nepodařilo: " + (data.error?.message || "neznámá chyba"));
+        return;
+      }
+      setInfo(prev => ({ ...prev, logoUrl: data.secure_url }));
     } catch (err) {
       console.error("Upload selhal:", err);
       alert("Nahrání loga se nepodařilo.");
@@ -195,7 +241,7 @@ export default function Admin() {
   };
 
   useEffect(() => {
-    if (user) {
+    if (allowedUser) {
       fetchEvents();
       fetchRegistrations();
       fetchPastEvents();
@@ -203,7 +249,7 @@ export default function Admin() {
       fetchWaterInfo();
       fetchArchives();
     }
-  }, [user]);
+  }, [allowedUser]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -291,13 +337,6 @@ export default function Admin() {
     }
   };
 
-  const togglePaid = async (id, currentStatus) => {
-    setWaterSignups(prev =>
-      prev.map(s => (s.id === id ? { ...s, paid: !currentStatus } : s))
-    );
-    await updateDoc(doc(db, "waterSignups", id), { paid: !currentStatus });
-  };
-
   // --- ročníky Vody ---
   const runSeasonAction = async (fn, confirmText) => {
     if (!confirm(confirmText)) return;
@@ -333,6 +372,8 @@ export default function Admin() {
 
   const prepareNextSeason = () => {
     setNextInfo({
+      hashtag: "",
+      edition: Number(waterInfo.edition) > 0 ? Number(waterInfo.edition) + 1 : "",
       title: "",
       dateFrom: "",
       dateTo: "",
@@ -346,9 +387,20 @@ export default function Admin() {
 
   const handleStartNextSeason = (e) => {
     e.preventDefault();
+    const edition = Number(nextInfo.edition);
+    if (!Number.isInteger(edition) || edition < 1) {
+      alert("Ročník musí být celé číslo od 1.");
+      return;
+    }
     runSeasonAction(
       async () => {
-        await startNextSeason({ ...nextInfo, price: Number(nextInfo.price) });
+        await startNextSeason({
+          ...nextInfo,
+          hashtag: normalizeHashtag(nextInfo.hashtag),
+          title: nextInfo.title.trim(),
+          edition,
+          price: Number(nextInfo.price),
+        });
         setActiveTab("water");
       },
       "Spustit nový ročník? Živé přihlášky a stany se smažou (zůstanou v archivu). Nový ročník se zobrazí veřejně, ale přihlašování zůstane uzavřené, dokud ho neotevřeš."
@@ -468,9 +520,9 @@ export default function Admin() {
         <div className="admin-login-box">
           <h1>🏴‍☠️ Admin</h1>
           <form onSubmit={handleLogin}>
-            <input type="email" placeholder="E-mail" value={email}
+            <input type="email" placeholder="E-mail" value={email} autoComplete="username"
               onChange={e => setEmail(e.target.value)} required />
-            <input type="password" placeholder="Heslo" value={password}
+            <input type="password" placeholder="Heslo" value={password} autoComplete="current-password"
               onChange={e => setPassword(e.target.value)} required />
             {error && <p className="admin-error">{error}</p>}
             <button type="submit">Přihlásit se</button>
@@ -480,11 +532,56 @@ export default function Admin() {
     );
   }
 
+  if (access === "checking") {
+    return (
+      <div className="admin-login">
+        <div className="admin-login-box">
+          <h1>🏴‍☠️ Admin</h1>
+          <p className="admin-login-note">Ověřuji oprávnění…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (access === "error") {
+    return (
+      <div className="admin-login">
+        <div className="admin-login-box">
+          <h1>🏴‍☠️ Admin</h1>
+          <p className="admin-error">Oprávnění se nepodařilo ověřit. Obnov stránku.</p>
+          <button className="admin-logout-wide" onClick={() => signOut(auth)}>Odhlásit se</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (access === "denied") {
+    return (
+      <div className="admin-login">
+        <div className="admin-login-box">
+          <h1>🏴‍☠️ Admin</h1>
+          <p className="admin-error">Tento účet nemá přístup do admin panelu.</p>
+          <button className="admin-logout-wide" onClick={() => signOut(auth)}>Odhlásit se</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="admin">
       <div className="admin-header">
         <h1>🏴‍☠️ Admin panel</h1>
-        <button className="admin-logout" onClick={() => signOut(auth)}>Odhlásit se</button>
+        <div className="admin-header-right">
+          <span className="admin-user">{user.email}</span>
+          <button className="admin-logout" onClick={() => signOut(auth)}>Odhlásit se</button>
+        </div>
+      </div>
+
+      <div className="admin-cash">
+        <span className="admin-cash-label">💰 Stav pokladny</span>
+        <span className="admin-cash-value">
+          {cashForbidden ? "—" : cashLoading ? "…" : formatCzk(cashBalance)}
+        </span>
       </div>
 
       <div className="admin-tabs">
@@ -698,7 +795,7 @@ export default function Admin() {
                 <th>Student</th>
                 <th>Délka pobytu</th>
                 <th>Doprava</th>
-                <th>Zaplaceno</th>
+                <th>Platba</th>
                 <th>Akce</th>
               </tr>
             </thead>
@@ -744,13 +841,7 @@ export default function Admin() {
                       "vlastní": "Vlastní doprava",
                     }[s.transport] || s.transport || "—"}
                   </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={s.paid || false}
-                      onChange={() => togglePaid(s.id, s.paid)}
-                    />
-                  </td>
+                  <td>{paymentLabel(s)}</td>
                   <td>
                     <button className="btn-delete" onClick={() => handleDeleteWaterSignup(s.id)}>Smazat</button>
                   </td>
@@ -807,8 +898,23 @@ export default function Admin() {
         <div className="admin-section">
           <h2>Upravit informace o Vodě</h2>
           <form className="admin-form" onSubmit={handleSaveWaterInfo}>
-            <input placeholder="Název (např. #Dekadence – Voda 2026)" value={waterInfo.title}
-              onChange={e => setWaterInfo({ ...waterInfo, title: e.target.value })} required />
+            <div className="admin-date-range">
+              <label className="admin-form-label">
+                Hashtag
+                <input placeholder="#Dekadence" value={waterInfo.hashtag || ""}
+                  onChange={e => setWaterInfo({ ...waterInfo, hashtag: e.target.value })} required />
+              </label>
+              <label className="admin-form-label">
+                Ročník
+                <input type="number" min="1" step="1" placeholder="10" value={waterInfo.edition ?? ""}
+                  onChange={e => setWaterInfo({ ...waterInfo, edition: e.target.value })} required />
+              </label>
+            </div>
+            <label className="admin-form-label">
+              Název
+              <input placeholder="Voda 2026" value={waterInfo.title}
+                onChange={e => setWaterInfo({ ...waterInfo, title: e.target.value })} required />
+            </label>
             <div className="admin-date-range">
               <label className="admin-form-label">
                 Od
@@ -907,7 +1013,7 @@ export default function Admin() {
                       <td>{s.email}</td>
                       <td>{s.shirtSize}</td>
                       <td>{s.transport}</td>
-                      <td>{s.paid ? "✅" : "❌"}</td>
+                      <td>{paymentLabel(s)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -937,8 +1043,23 @@ export default function Admin() {
         <div className="admin-section">
           <h2>Spustit další ročník</h2>
           <form className="admin-form" onSubmit={handleStartNextSeason}>
-            <input placeholder="Název (např. #Něco – Voda 2027)" value={nextInfo.title}
-              onChange={e => setNextInfo({ ...nextInfo, title: e.target.value })} required />
+            <div className="admin-date-range">
+              <label className="admin-form-label">
+                Hashtag
+                <input placeholder="#Dekadence" value={nextInfo.hashtag}
+                  onChange={e => setNextInfo({ ...nextInfo, hashtag: e.target.value })} required />
+              </label>
+              <label className="admin-form-label">
+                Ročník
+                <input type="number" min="1" step="1" placeholder="11" value={nextInfo.edition}
+                  onChange={e => setNextInfo({ ...nextInfo, edition: e.target.value })} required />
+              </label>
+            </div>
+            <label className="admin-form-label">
+              Název
+              <input placeholder="Voda 2027" value={nextInfo.title}
+                onChange={e => setNextInfo({ ...nextInfo, title: e.target.value })} required />
+            </label>
             <div className="admin-date-range">
               <label className="admin-form-label">
                 Od
@@ -966,6 +1087,14 @@ export default function Admin() {
               <input type="number" placeholder="Cena (Kč)" value={nextInfo.price}
                 onChange={e => setNextInfo({ ...nextInfo, price: e.target.value })} required />
             </label>
+            <label className="admin-form-label">
+              Logo
+              <input type="file" accept="image/*" onChange={e => handleLogoUpload(e, setNextInfo)} />
+            </label>
+            {uploadingLogo && <p>Nahrávám logo...</p>}
+            {nextInfo.logoUrl && (
+              <img src={nextInfo.logoUrl} alt="Náhled loga" className="admin-logo-preview" />
+            )}
             <div className="admin-form-buttons">
               <button type="submit" disabled={busy}>🚀 Spustit ročník</button>
               <button type="button" className="btn-cancel" onClick={() => setActiveTab("water")}>

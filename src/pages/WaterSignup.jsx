@@ -7,10 +7,10 @@ import useWaterStatus from "../hooks/useWaterStatus";
 import "./WaterSignup.css";
 
 // Cesta na stránku "Info k vodě" – uprav podle své routy (viz App.jsx / navigace).
-const INFO_PATH = "/voda-detail";
+const INFO_PATH = "/voda-info";
 
 export default function WaterSignup() {
-  const { loading, isOpen, info, year } = useWaterStatus();
+  const { loading, isOpen, year, names } = useWaterStatus();
 
   const [form, setForm] = useState({
     email: "",
@@ -94,7 +94,7 @@ export default function WaterSignup() {
     return (
       <div className="water-signup">
         <div className="water-success">
-          <h1>{info.title || `Voda ${year}`}</h1>
+          <h1>{names.fullTitle || `Voda ${year}`}</h1>
           <p>Přihlašování na Vodu {year} momentálně není otevřené.</p>
           <Link to={INFO_PATH} className="water-info-btn">Info k vodě</Link>
         </div>
@@ -105,7 +105,9 @@ export default function WaterSignup() {
   return (
     <div className="water-signup">
       <h1>Přihlášení na Vodu {year}</h1>
-      <p className="water-subtitle">{info.title}</p>
+      <p className="water-subtitle">
+        {[names.hashtag, names.editionLabel].filter(Boolean).join(" · ")}
+      </p>
 
       <form className="water-form" onSubmit={handleSubmit}>
         <label>
