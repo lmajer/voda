@@ -7,7 +7,7 @@ import useWaterStatus from "../hooks/useWaterStatus";
 import "./WaterSignup.css";
 
 // Cesta na stránku "Info k vodě" – uprav podle své routy (viz App.jsx / navigace).
-const INFO_PATH = "/voda-info";
+const INFO_PATH = "/voda-detail";
 
 export default function WaterSignup() {
   const { loading, isOpen, year, names } = useWaterStatus();

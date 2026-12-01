@@ -6,14 +6,17 @@ import "./Navbar.css";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loginOpen, setLoginOpen] = useState(false);
 
-  // Načítá info o Vodě živě a zároveň nastavuje titulek a ikonu záložky prohlížeče.
   const { loading, info, names } = useWaterBranding();
 
   const logoUrl = info.logoUrl || defaultLogo;
   const title = loading ? "" : names.fullTitle || "Voda";
 
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setLoginOpen(false);
+  };
 
   return (
     <nav className="navbar">
@@ -35,8 +38,31 @@ export default function Navbar() {
         <Link to="/events" onClick={closeMenu}>Akce</Link>
         <Link to="/past-events" onClick={closeMenu}>Minulé vody</Link>
         <Link to="/voda-detail" onClick={closeMenu}>Info k vodě</Link>
-        <Link to="/voda-sign-up" onClick={closeMenu}>Přihlášení na vodu</Link>
+        <Link to="/voda-sign-up" onClick={closeMenu}>
+          Přihlášení na vodu
+        </Link>
         <Link to="/tents" onClick={closeMenu}>Stany</Link>
+
+        {/* Login dropdown */}
+        <div className={`navbar-dropdown ${loginOpen ? "active" : ""}`}>
+          <button
+            className="navbar-dropdown-toggle"
+            onClick={() => setLoginOpen(!loginOpen)}
+            aria-expanded={loginOpen}
+          >
+            Login <span className="dropdown-arrow">▾</span>
+          </button>
+
+          <div className="navbar-dropdown-menu">
+            <Link to="/admin" onClick={closeMenu}>
+              Admirál/ka
+            </Link>
+
+            <Link to="/comodore" onClick={closeMenu}>
+              Komodor/ka
+            </Link>
+          </div>
+        </div>
       </div>
     </nav>
   );
