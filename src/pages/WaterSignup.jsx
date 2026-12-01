@@ -94,8 +94,8 @@ export default function WaterSignup() {
     return (
       <div className="water-signup">
         <div className="water-success">
-          <h1>{names.fullTitle || `Voda ${year}`}</h1>
-          <p>Přihlašování na Vodu {year} momentálně není otevřené.</p>
+          <h1>Sorry</h1>
+          <p>Přihlašování na Vodu momentálně není otevřené.</p>
           <Link to={INFO_PATH} className="water-info-btn">Info k vodě</Link>
         </div>
       </div>

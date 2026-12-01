@@ -105,7 +105,9 @@ export default function Admin() {
 
   const fetchPastEvents = async () => {
     const snapshot = await getDocs(collection(db, "pastEvents"));
-    setPastEvents(snapshot.docs.map(d => ({ id: d.id, ...d.data() })));
+    const data = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    data.sort((a, b) => b.year - a.year);
+    setPastEvents(data);
   };
 
   const fetchWaterSignups = async () => {
